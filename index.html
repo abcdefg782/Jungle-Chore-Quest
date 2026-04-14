@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zen Jungle: Mission Control</title>
+    <style>
+        /* THEME: Cyber-Nature (Green, White, Dark Wood) */
+        :root { 
+            --leaf: #2ecc71; 
+            --forest: #1b3022; 
+            --mist: #f0f4f1; 
+            --warning: #e74c3c;
+        }
+
+        body {
+            margin: 0; padding: 20px; font-family: 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at top, #2c3e50, #000000);
+            color: var(--mist); min-height: 100vh; text-align: center;
+        }
+
+        .screen { display: none; pointer-events: none; }
+        .screen.active { display: block; pointer-events: auto; }
+
+        /* Glassmorphism Design */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(15px);
+            border-radius: 30px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(46, 204, 113, 0.3);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        h1 { font-weight: 300; letter-spacing: 5px; text-transform: uppercase; color: var(--leaf); }
+
+        button {
+            background: var(--leaf); color: var(--forest); border: none; 
+            padding: 15px 30px; border-radius: 12px; font-weight: bold;
+            cursor: pointer; transition: 0.3s; margin: 10px 5px;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        button:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(46, 204, 113, 0.4); }
+
+        .chore-row {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(255,255,255,0.03); padding: 15px;
+            border-radius: 15px; margin-bottom: 10px; border-left: 4px solid var(--leaf);
+        }
+
+        /* Sleek Progress Bar */
+        .progress-bar-bg {
+            background: rgba(255,255,255,0.1); border-radius: 50px;
+            height: 12px; margin: 30px 0; overflow: hidden;
+        }
+        #progress-fill {
+            background: linear-gradient(90deg, #2ecc71, #a2ef44);
+            height: 100%; width: 0%; transition: 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        video { width: 100%; border-radius: 20px; filter: grayscale(20%) contrast(110%); }
+        img { width: 100%; border-radius: 15px; margin-top: 10px; }
+        input { background: rgba(255,255,255,0.1); border: 1px solid var(--leaf); color: white; padding: 10px; border-radius: 8px; width: 80%; }
+    </style>
+</head>
+<body>
+
+    <div id="goal-screen" class="screen active">
+        <h1>Select Destiny</h1>
+        <div class="glass-card" onclick="setGoal('Digital Device', 500)">📱 Digital Device (500 pts)</div>
+        <div class="glass-card" onclick="setGoal('Experience Trip', 1000)">🚁 Experience Trip (1000 pts)</div>
+        <div class="glass-card" onclick="setGoal('Custom Reward', 200)">💎 Custom Reward (200 pts)</div>
+    </div>
+
+    <div id="main-screen" class="screen">
+        <h2 id="display-goal" style="font-weight: 200;">Initializing...</h2>
+        <div class="progress-bar-bg"><div id="progress-fill"></div></div>
+        <p><span id="current-pts">0</span> / <span id="target-pts">0</span> XP</p>
+
+        <div class="glass-card">
+            <h3>Active Missions</h3>
+            <div class="chore-row"><span>Organize Sanctuary</span><button onclick="openCamera('Organize Sanctuary', 50)">+50</button></div>
+            <div class="chore-row"><span>Hydration/Dishes</span><button onclick="openCamera('Hydration/Dishes', 30)">+30</button></div>
+            <div class="chore-row"><span>Forest Walk (Trash)</span><button onclick="openCamera('Forest Walk', 40)">+40</button></div>
+        </div>
+
+        <button onclick="showScreen('parent-screen')" style="background:transparent; color: #666; font-size: 0.7rem; border: 1px solid #333;">System Admin</button>
+    </div>
+
+    <div id="camera-screen" class="screen">
+        <h2 id="active-mission">Capture Evidence</h2>
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+        <br>
+        <button onclick="capturePhoto()">Sync Data ✅</button>
+        <button onclick="stopCamera(); showScreen('main-screen')" style="background:var(--warning);">Abort</button>
+    </div>
+
+    <div id="parent-screen" class="screen">
+        <h1>Command Center</h1>
+        <div id="lock-zone">
+            <input type="password" id="pass" placeholder="Authorization Code">
+            <button onclick="checkPass()">Login</button>
+            <button onclick="showScreen('main-screen')" style="background:transparent; color:white;">Cancel</button>
+        </div>
+
+        <div id="parent-controls" style="display:none;">
+            <div id="approval-list"></div>
+            
+            <div class="glass-card" style="border-color: var(--warning);">
+                <h3 style="color: var(--warning);">Deduction Protocol</h3>
+                <button onclick="grounded(25)" style="background: var(--warning);">-25 XP</button>
+                <button onclick="grounded(100)" style="background: #8e1c10;">-100 XP</button>
+            </div>
+            <button onclick="lockParent()">Secure System</button>
+        </div>
+    </div>
+
+    <script>
+        let state = JSON.parse(localStorage.getItem('zenQuestV1')) || { pts: 0, goalName: '', goalTarget: 0, pending: [] };
+
+        function save() { localStorage.setItem('zenQuestV1', JSON.stringify(state)); updateUI(); }
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function setGoal(name, target) {
+            state.goalName = name; state.goalTarget = target;
+            save(); showScreen('main-screen');
+        }
+
+        function updateUI() {
+            document.getElementById('display-goal').innerText = state.goalName;
+            document.getElementById('current-pts').innerText = state.pts;
+            document.getElementById('target-pts').innerText = state.goalTarget;
+            let percent = (state.pts / state.goalTarget) * 100;
+            document.getElementById('progress-fill').style.width = Math.min(percent, 100) + "%";
+            
+            const list = document.getElementById('approval-list');
+            list.innerHTML = "<h4>Pending Verification:</h4>";
+            state.pending.forEach((item, index) => {
+                list.innerHTML += `<div class="glass-card"><p>${item.task}</p><img src="${item.img}"><br>
+                <button onclick="approve(${index})">Approve</button><button onclick="reject(${index})" style="background:var(--warning)">Reject</button></div>`;
+            });
+        }
+
+        let stream = null;
+        async function openCamera(task, val) {
+            currentTask = task; currentVal = val;
+            showScreen('camera-screen');
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            document.getElementById('video').srcObject = stream;
+        }
+
+        function stopCamera() { if(stream) stream.getTracks().forEach(t => t.stop()); }
+
+        function capturePhoto() {
+            const canvas = document.getElementById('canvas');
+            const video = document.getElementById('video');
+            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            state.pending.push({ task: currentTask, val: currentVal, img: canvas.toDataURL() });
+            stopCamera(); save(); showScreen('main-screen');
+        }
+
+        function checkPass() { if(document.getElementById('pass').value === "1234") { document.getElementById('lock-zone').style.display='none'; document.getElementById('parent-controls').style.display='block'; } }
+        function lockParent() { document.getElementById('lock-zone').style.display='block'; document.getElementById('parent-controls').style.display='none'; showScreen('main-screen'); }
+        function approve(index) { state.pts += state.pending[index].val; state.pending.splice(index, 1); save(); }
+        function reject(index) { state.pending.splice(index, 1); save(); }
+        function grounded(val) { state.pts = Math.max(0, state.pts - val); save(); }
+
+        if(state.goalTarget > 0) showScreen('main-screen');
+        updateUI();
+    </script>
+</body>
+</html>
